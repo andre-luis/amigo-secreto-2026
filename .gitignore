@@ -1,0 +1,28 @@
+# Segredos e ambiente local
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Dados e backups locais
+data/
+backups/
+*.sql.gz
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store

@@ -1,0 +1,23 @@
+# HTTPS automático (Let's Encrypt); exige as portas 80 e 443 abertas e o DNS apontando para a VPS.
+
+# Site institucional e política de privacidade (HTML estático).
+{$SITE_DOMAIN} {
+	encode gzip
+	root * /srv/site
+	file_server
+}
+
+# Aplicação: SPA React + API.
+{$APP_DOMAIN} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		root * /srv/app
+		try_files {path} /index.html
+		file_server
+	}
+}
