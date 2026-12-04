@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
+from app.routers import webhooks
 
 settings = get_settings()
 logging.basicConfig(
@@ -38,4 +39,5 @@ def health(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
     return {"status": "ok"}
 
 
+api.include_router(webhooks.router)
 app.include_router(api)
