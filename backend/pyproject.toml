@@ -50,5 +50,9 @@ plugins = ["pydantic.mypy"]
 exclude = ["alembic/versions"]
 
 [[tool.mypy.overrides]]
+module = ["tests.*"]
+warn_return_any = false
+
+[[tool.mypy.overrides]]
 module = ["alembic.*"]
 ignore_missing_imports = true

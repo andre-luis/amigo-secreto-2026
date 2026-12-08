@@ -28,6 +28,9 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE}?charset=utf8mb4
+      # Em desenvolvimento o padrão é só logar as mensagens, mesmo que o .env aponte para o WhatsApp
+      # real. Para enviar de verdade a partir do Compose de dev: DEV_MESSAGE_SENDER=whatsapp_cloud.
+      MESSAGE_SENDER: ${DEV_MESSAGE_SENDER:-console}
     depends_on:
       db:
         condition: service_healthy

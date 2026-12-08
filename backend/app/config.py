@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,8 +14,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     log_level: str = "INFO"
     draw_max_attempts: int = 10_000
+    signup_rate_limit_per_hour: int = 10
 
-    message_sender: str = "console"
+    message_sender: Literal["console", "whatsapp_cloud"] = "console"
     whatsapp_token: str = ""
     whatsapp_phone_number_id: str = ""
     whatsapp_api_version: str = "v21.0"

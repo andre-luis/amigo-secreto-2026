@@ -49,16 +49,18 @@ amigo-secreto/
 │   │   ├── database.py        # engine, sessão
 │   │   ├── models.py          # modelos SQLAlchemy
 │   │   ├── schemas.py         # schemas Pydantic
-│   │   ├── security.py        # verificação do segredo do admin, geração de tokens
+│   │   ├── errors.py          # AppError e handlers ({"error": {"code", "message"}})
+│   │   ├── security.py        # segredo do admin, geração de tokens, rate limit
 │   │   ├── phone.py           # normalização/validação/formatação de telefone
 │   │   ├── services/
 │   │   │   ├── draw.py        # algoritmo do sorteio (função pura)
-│   │   │   ├── members.py     # cadastro, confirmação, exclusão
+│   │   │   ├── members.py     # cadastro, confirmação, exclusão, sorteio transacional, painel
 │   │   │   └── messaging.py   # orquestra envios e message_log
 │   │   ├── senders/
-│   │   │   ├── base.py        # interface MessageSender
+│   │   │   ├── base.py        # interface MessageSender e nomes dos templates
 │   │   │   ├── console.py
-│   │   │   └── whatsapp_cloud.py
+│   │   │   ├── whatsapp_cloud.py
+│   │   │   └── factory.py     # escolhe o sender por MESSAGE_SENDER
 │   │   └── routers/
 │   │       ├── public.py
 │   │       ├── confirmations.py
@@ -248,7 +250,9 @@ Todas exigem o header `X-Admin-Secret`. Segredo ausente ou incorreto: `404` sem 
 | `POST /admin/messages/draw` | Envia (ou reenvia falhas) as mensagens do sorteio | `200 { "sent": n, "failed": n }`; `409 DRAW_NOT_DONE` |
 | `POST /admin/messages/final` | Envia a confirmação final | `200 { "sent": n }`; `409 NOT_ALL_ACCEPTED`; `409 FINAL_ALREADY_SENT` |
 
-**`can_send_final`** é verdadeiro quando existe sorteio e **todos** os membros sorteados estão `msg_accepted`.
+**`can_send_final`** é verdadeiro quando existe sorteio e **todos** os membros sorteados estão `msg_accepted` e a confirmação final ainda não foi enviada.
+
+**Reenvios:** `POST /admin/messages/draw` só trata quem ainda está `drawed` (quem falhou). `POST /admin/messages/final` pula quem já recebeu e só grava `final_message_sent_at` se não houve falha; com falhas devolve `{sent, failed}` e o admin clica de novo para reenviar só aos que faltam.
 
 ### 6.3 Webhook do WhatsApp
 
@@ -268,7 +272,7 @@ Sem login de admin, por decisão do projeto. Medidas mínimas compatíveis:
 - Evitar que o segredo apareça em logs de acesso: ele trafega em header; a URL do frontend com o segredo é de arquivos estáticos, e o proxy deve suprimir `/a/` do log.
 - HTTPS obrigatório.
 - Tokens dos links com 256 bits de entropia, únicos; nunca ids sequenciais.
-- Limite de requisições em `POST /members` (por IP) para frear abuso e custo de mensagens (por exemplo, `slowapi`, 10 por hora por IP).
+- Limite de requisições em `POST /members` por IP (padrão 10 por hora, `SIGNUP_RATE_LIMIT_PER_HOUR`), em memória no processo, para frear abuso e custo de mensagens. Atrás do Caddy usa o último IP do `X-Forwarded-For`; devolve `429 RATE_LIMITED`.
 - CORS restrito à origem do frontend.
 - Sanitização de entrada; React escapa a saída, sem `dangerouslySetInnerHTML`.
 - Quem tem acesso direto ao banco consegue ver o sorteio; é um risco aceito.
@@ -279,7 +283,7 @@ Sem login de admin, por decisão do projeto. Medidas mínimas compatíveis:
 
 ```python
 class MessageSender(Protocol):
-    async def send_template(self, to_phone: str, template: str,
+    def send_template(self, to_phone: str, template: str,
                             params: list[str], button_token: str | None = None) -> SendResult: ...
 
 @dataclass
@@ -290,7 +294,7 @@ class SendResult:
 ```
 
 - `ConsoleSender`: escreve a mensagem no log (sem pares sorteados em produção) e devolve sucesso. Usado em desenvolvimento e testes.
-- `WhatsAppCloudSender`: `POST https://graph.facebook.com/{version}/{phone_number_id}/messages` com `Authorization: Bearer {token}`, via `httpx.AsyncClient`, timeout de 10 s e uma nova tentativa em erros de rede.
+- `WhatsAppCloudSender`: `POST https://graph.facebook.com/{version}/{phone_number_id}/messages` com `Authorization: Bearer {token}`, via `httpx.Client` (síncrono, como os endpoints), timeout de 10 s e uma nova tentativa só em erros de rede. Erros da API viram `HTTP <status>, código <code>` em `message_log.error`, sem o texto da Meta (pode conter o número).
 
 ### 8.2 Templates (idioma `pt_BR`, categoria desejada: Utility)
 
@@ -298,9 +302,9 @@ class SendResult:
 |------|-----------|----------------|-------------|
 | `confirmar_cadastro` | `{{1}}` nome | "Olá, {{1}}! Para confirmar sua participação no Amigo Secreto da Família, toque no botão abaixo." | `https://<domínio>/confirmar/{{1}}` (token) |
 | `resultado_sorteio` | `{{1}}` nome, `{{2}}` amigo sorteado, `{{3}}` ideias de presente | "Olá, {{1}}! O sorteio foi feito. Seu amigo secreto é *{{2}}*. Ideias de presente: {{3}}. Toque no botão para confirmar que recebeu." | `https://<domínio>/amigo/{{1}}` (token) |
-| `confirmacao_final` | `{{1}}` nome | "{{1}}, todos confirmaram, Viva!!! 🎉" | — |
+| `confirmacao_final` | `{{1}}` nome | "Olá, {{1}}! Todos confirmaram, Viva!!! 🎉" | — |
 
-Observação: o texto exato do pedido final é **"Todos confirmaram, Viva!!!"**; o template inicia com o nome para evitar rejeição por variável no começo ou final do texto (a Meta rejeita templates que começam ou terminam com variável). Ajustar o texto na aprovação, mantendo o sentido.
+Observação: o texto exato do pedido final é **"Todos confirmaram, Viva!!!"**. Os templates começam e terminam com texto fixo, porque a Meta rejeita corpo que começa ou termina com variável. Ajustar o texto na aprovação, mantendo o sentido.
 
 ### 8.3 Sanitização das variáveis
 Parâmetros de template não aceitam quebras de linha, tabulações nem mais de 4 espaços seguidos. Antes de enviar `gift_ideas`: troca `\n`, `\r`, `\t` por espaço, colapsa espaços repetidos, remove espaços nas pontas. O limite de 300 caracteres no cadastro mantém o corpo abaixo do limite de 1 024 da Meta.
@@ -356,6 +360,9 @@ Custo estimado: com 30 pessoas, ~3 mensagens por pessoa, algo em torno de R$ 3 (
 | `WHATSAPP_VERIFY_TOKEN` | Token de verificação do webhook | — |
 | `WHATSAPP_APP_SECRET` | Para validar a assinatura do webhook | — |
 | `DRAW_MAX_ATTEMPTS` | Limite de tentativas do sorteio | `10000` |
+| `SIGNUP_RATE_LIMIT_PER_HOUR` | Cadastros por hora por IP | `10` |
+| `VITE_PRIVACY_URL` | (build do frontend) link da política de privacidade no rodapé; `make build-frontend` define a partir de `SITE_DOMAIN` | `https://andreiasi.com.br/privacidade/` |
+| `DEV_MESSAGE_SENDER` | (só `docker-compose.yml` de dev) sender do container local; padrão `console`, ignora o `MESSAGE_SENDER` do `.env` | `whatsapp_cloud` |
 | `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` | Credenciais do container MySQL | — |
 | `SITE_DOMAIN` | Domínio do site institucional e da política de privacidade (Caddy) | `andreiasi.com.br` |
 | `APP_DOMAIN` | Domínio do app (Caddy) | `amigosecreto2026.andreiasi.com.br` |
@@ -375,6 +382,8 @@ Custo estimado: com 30 pessoas, ~3 mensagens por pessoa, algo em torno de R$ 3 (
 - `docker-compose.yml` (desenvolvimento): `db` (MySQL, porta só em `127.0.0.1`) e `backend` com hot reload.
 - `docker-compose.prod.yml`: `db` sem portas publicadas, `backend` (imagem `prod`, usuário não-root) e `caddy` (HTTPS automático, configurado em `deploy/Caddyfile`). O Caddy serve dois hosts: `SITE_DOMAIN` (HTML estático de `deploy/site/`: página institucional e `/privacidade/`, exigidos pela verificação da Meta) e `APP_DOMAIN` (estáticos de `frontend/dist` e proxy de `/api`).
 - Migrações executadas na inicialização do container (`alembic upgrade head`, em `backend/entrypoint.sh`).
+- **Deploy:** na VPS, `make deploy` (`git pull`, `make build-frontend` e `docker compose -f docker-compose.prod.yml up -d --build`). O frontend é compilado num container Node descartável, então a VPS não precisa de Node. O Caddy serve `frontend/dist` direto do disco, sem reinício a cada build.
+- **Envios em massa:** um lock em memória impede dois envios simultâneos (`409 SEND_IN_PROGRESS`); por isso o backend deve rodar com **um único processo** uvicorn (como no `entrypoint.sh`). O mesmo vale para o rate limit.
 - **Backup:** `mysqldump` periódico para armazenamento externo enquanto o evento estiver ativo.
 - Hospedagem escolhida: VPS paga barata, que pode ser desligada após o Natal.
 - Após o evento, apagar o banco e desligar o ambiente.
