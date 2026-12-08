@@ -74,6 +74,8 @@ dev-frontend:
 # em /tmp, como o usuário atual, para não alterar o node_modules do host.
 build-frontend:
 	mkdir -p frontend/dist
+	@# O Docker cria bind mounts ausentes como root; devolve a pasta ao usuário atual.
+	docker run --rm -v "$$PWD/frontend/dist:/out" alpine chown -R "$$(id -u):$$(id -g)" /out
 	$(ENV) docker run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp \
 		-e VITE_PRIVACY_URL="https://$$SITE_DOMAIN/privacidade/" \
 		-v "$$PWD/frontend:/src:ro" -v "$$PWD/frontend/dist:/out" node:22-alpine \
