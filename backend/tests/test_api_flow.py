@@ -77,6 +77,22 @@ def test_confirm_with_invalid_token_is_404(api: TestClient) -> None:
     assert response.json()["error"]["code"] == "TOKEN_INVALID"
 
 
+def test_links_with_literal_template_placeholder_prefix_still_work(
+    api: TestClient, sender: FakeSender
+) -> None:
+    for i in (0, 1):
+        signup(api, i)
+        token = join_token(sender, i)
+        assert api.post(f"/api/confirmations/join/%7B%7B1%7D%7D{token}").status_code == 200
+    do_draw(api)
+    api.post("/api/admin/messages/draw", headers=ADMIN_HEADERS)
+
+    draw_token = sender.to(PHONES[0], "resultado_sorteio")[0].button_token
+    response = api.post(f"/api/confirmations/draw/%7B%7B1%7D%7D{draw_token}")
+    assert response.status_code == 200 and response.json()["status"] == "msg_accepted"
+    assert api.post("/api/confirmations/draw/%7B%7B1%7D%7Dinvalido").status_code == 404
+
+
 def test_get_on_confirmation_link_does_not_confirm(api: TestClient, sender: FakeSender) -> None:
     signup(api, 0)
     api.get(f"/api/confirmations/join/{join_token(sender, 0)}")

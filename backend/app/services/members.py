@@ -52,8 +52,16 @@ def register_member(db: Session, name: str, phone: str, gift_ideas: str) -> Memb
     return member
 
 
+def _clean_token(token: str) -> str:
+    # Paliativo: o botão dos templates na Meta foi salvo com um "{{1}}" literal na URL, então
+    # os links chegam como ".../{{1}}<token>". Remover quando os templates forem corrigidos.
+    return token.removeprefix("{{1}}")
+
+
 def _by_token(db: Session, column: object, token: str) -> Member:
-    member = db.scalars(select(Member).where(column == token)).first()  # type: ignore[arg-type]
+    member = db.scalars(
+        select(Member).where(column == _clean_token(token))  # type: ignore[arg-type]
+    ).first()
     if member is None:
         raise AppError(404, "TOKEN_INVALID", "Link inválido ou expirado.")
     return member
