@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore")
 
     database_url: str
-    admin_secret: str = Field(min_length=24)
+    admin_secret: str = Field(min_length=4)
     public_base_url: str = "http://localhost:5173"
     cors_origins: str = "http://localhost:5173"
     log_level: str = "INFO"

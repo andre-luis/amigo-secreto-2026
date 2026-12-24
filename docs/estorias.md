@@ -31,7 +31,7 @@ Ordem sugerida de implementação: E0 → E1 → E2 → E3 → E4 (a US-40 pode 
 **Como** ADM, **quero** que o painel só abra em um endereço secreto, **para** que ninguém mais o encontre.
 - Rota do frontend `/a/:segredo`; o segredo é enviado ao backend no header `X-Admin-Secret`.
 - Toda rota `/api/admin/*` com segredo ausente ou errado responde `404`.
-- Segredo definido pela variável `ADMIN_SECRET` (mínimo de 24 caracteres; a aplicação não sobe com valor fraco).
+- Segredo definido pela variável `ADMIN_SECRET` (mínimo de 4 caracteres; um segredo curto é fácil de adivinhar, prefira um longo).
 - Comparação em tempo constante.
 
 ---

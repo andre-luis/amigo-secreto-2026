@@ -266,7 +266,7 @@ Os status do webhook são **informativos**: o `msg_sent` do membro é definido q
 ## 7. Segurança
 
 Sem login de admin, por decisão do projeto. Medidas mínimas compatíveis:
-- Segredo longo e aleatório (`ADMIN_SECRET`, mínimo de 24 caracteres), comparado com `hmac.compare_digest`.
+- Segredo (`ADMIN_SECRET`, mínimo de 4 caracteres; o ideal é longo e aleatório), comparado com `hmac.compare_digest`.
 - O segredo **não** vai em código nem no bundle do frontend; o admin o abre na URL e o frontend o guarda em `sessionStorage` (some ao fechar a aba).
 - Respostas `404` (não `401/403`) para esconder a existência da área.
 - Evitar que o segredo apareça em logs de acesso: ele trafega em header; a URL do frontend com o segredo é de arquivos estáticos, e o proxy deve suprimir `/a/` do log.
@@ -364,7 +364,7 @@ A Meta só aceita **texto livre** até 24h depois da última mensagem que o memb
 | Variável | Descrição | Exemplo |
 |----------|-----------|---------|
 | `DATABASE_URL` | Conexão SQLAlchemy (no Compose é montada apontando para o host `db`) | `mysql+pymysql://user:senha@db:3306/amigo_secreto?charset=utf8mb4` |
-| `ADMIN_SECRET` | Segredo do admin (≥ 24 caracteres) | gerado com `python -c "import secrets; print(secrets.token_urlsafe(24))"` |
+| `ADMIN_SECRET` | Segredo do admin (≥ 4 caracteres; o ideal é longo e aleatório) | gerado com `python -c "import secrets; print(secrets.token_urlsafe(24))"` |
 | `PUBLIC_BASE_URL` | Base dos links enviados por WhatsApp | `https://amigosecreto2026.andreiasi.com.br` |
 | `CORS_ORIGINS` | Origens permitidas | `https://amigosecreto2026.andreiasi.com.br` |
 | `MESSAGE_SENDER` | `console` ou `whatsapp_cloud` | `console` |
