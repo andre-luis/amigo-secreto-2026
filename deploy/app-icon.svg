@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#b3261e"/>
+  <circle cx="512" cy="512" r="440" fill="#c9372f"/>
+  <!-- árvore de Natal -->
+  <polygon points="512,130 650,330 574,330 700,500 610,500 740,670 284,670 414,500 324,500 450,330 374,330" fill="#1b5e3b"/>
+  <polygon points="512,130 650,330 574,330 700,500 610,500 740,670 640,670 540,500 570,330 512,230" fill="#237a4d"/>
+  <rect x="468" y="670" width="88" height="70" fill="#7a4a21"/>
+  <polygon points="512,88 530,128 574,134 542,164 550,208 512,186 474,208 482,164 450,134 494,128" fill="#f6c945"/>
+  <!-- bolas -->
+  <circle cx="470" cy="360" r="16" fill="#f6c945"/>
+  <circle cx="560" cy="440" r="16" fill="#ffffff"/>
+  <circle cx="450" cy="540" r="16" fill="#ffffff"/>
+  <circle cx="590" cy="600" r="16" fill="#f6c945"/>
+  <!-- presente -->
+  <rect x="352" y="740" width="320" height="190" rx="14" fill="#f6f3ee"/>
+  <rect x="352" y="740" width="320" height="52" rx="14" fill="#e6dfd2"/>
+  <rect x="482" y="740" width="60" height="190" fill="#b3261e"/>
+  <path d="M512 740 C460 690 410 700 430 740 Z" fill="#b3261e"/>
+  <path d="M512 740 C564 690 614 700 594 740 Z" fill="#b3261e"/>
+</svg>
