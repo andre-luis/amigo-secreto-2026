@@ -59,6 +59,7 @@ class RateLimiter:
 
 
 signup_limiter = RateLimiter()
+clue_limiter = RateLimiter()
 
 
 def limit_signup(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> None:

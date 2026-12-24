@@ -95,3 +95,15 @@ class DrawOut(BaseModel):
 class SendOut(BaseModel):
     sent: int
     failed: int = 0
+
+
+class ClueIn(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class MyCluesOut(BaseModel):
+    """Só o que o próprio membro pode ver: quantas escreveu e as pistas que recebeu."""
+
+    written: int
+    received: list[str]
+    can_receive: bool

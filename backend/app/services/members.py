@@ -60,7 +60,7 @@ def _clean_token(token: str) -> str:
     return token.removeprefix("{{1}}")
 
 
-def _by_token(db: Session, column: object, token: str) -> Member:
+def by_token(db: Session, column: object, token: str) -> Member:
     member = db.scalars(
         select(Member).where(column == _clean_token(token))  # type: ignore[arg-type]
     ).first()
@@ -70,7 +70,7 @@ def _by_token(db: Session, column: object, token: str) -> Member:
 
 
 def confirm_join(db: Session, token: str) -> Member:
-    member = _by_token(db, Member.join_token, token)
+    member = by_token(db, Member.join_token, token)
     if member.status == MemberStatus.PRESENTED.value:
         if get_settings_row(db).draw_done_at is not None:
             raise _draw_done()
@@ -81,7 +81,7 @@ def confirm_join(db: Session, token: str) -> Member:
 
 
 def confirm_draw(db: Session, token: str) -> Member:
-    member = _by_token(db, Member.draw_token, token)
+    member = by_token(db, Member.draw_token, token)
     if member.status in (MemberStatus.DRAWED.value, MemberStatus.MSG_SENT.value):
         # `drawed` aqui significa que a mensagem chegou mas o status não foi atualizado.
         member.status = MemberStatus.MSG_ACCEPTED.value

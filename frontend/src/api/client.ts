@@ -53,6 +53,12 @@ export interface SendResult {
   failed: number
 }
 
+export interface MyClues {
+  written: number
+  received: string[]
+  can_receive: boolean
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -99,6 +105,12 @@ export const api = {
   confirmJoin: (token: string) => post<JoinConfirmation>(`/confirmations/join/${encodeURIComponent(token)}`),
   confirmDraw: (token: string) =>
     post<{ name: string; status: MemberStatus }>(`/confirmations/draw/${encodeURIComponent(token)}`),
+}
+
+export const cluesApi = {
+  mine: (token: string) => request<MyClues>(`/clues/${encodeURIComponent(token)}`),
+  write: (token: string, text: string) =>
+    post<MyClues>(`/clues/${encodeURIComponent(token)}`, { text }),
 }
 
 export const adminApi = (secret: string) => ({

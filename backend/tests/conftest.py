@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import AppSettings  # noqa: E402
-from app.security import signup_limiter  # noqa: E402
+from app.security import clue_limiter, signup_limiter  # noqa: E402
 from app.senders.base import SendResult  # noqa: E402
 from app.senders.factory import get_message_sender  # noqa: E402
 
@@ -94,5 +94,7 @@ def sender() -> Iterator[FakeSender]:
 def api(db: Session, sender: FakeSender) -> Iterator[TestClient]:
     """Cliente com tabelas criadas, linha de app_settings e sender falso."""
     signup_limiter.reset()
+    clue_limiter.reset()
     yield TestClient(app)
     signup_limiter.reset()
+    clue_limiter.reset()

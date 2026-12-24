@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import SessionLocal, get_db
 from app.errors import register_error_handlers
-from app.routers import admin, confirmations, public, webhooks
+from app.routers import admin, clues, confirmations, public, webhooks
 from app.senders.factory import get_message_sender
 from app.services.messaging import process_clues
 
@@ -80,6 +80,7 @@ def health(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
 
 api.include_router(public.router)
 api.include_router(confirmations.router)
+api.include_router(clues.router)
 api.include_router(admin.router)
 api.include_router(webhooks.router)
 app.include_router(api)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ApiError, api } from '../api/client'
+import { CluesSection } from '../components/CluesSection'
 import { Layout } from '../components/Layout'
 import { InvalidLink } from './InvalidLink'
 
@@ -35,6 +36,7 @@ export function ConfirmDrawPage() {
         <>
           <h1>Tudo certo! 🎅</h1>
           <p className="lead">Você já pode pensar no presente de seu amigo-secreto.</p>
+          <CluesSection token={token} />
         </>
       )}
       {state.kind === 'error' && (

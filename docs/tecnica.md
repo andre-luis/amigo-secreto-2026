@@ -333,6 +333,15 @@ A Meta só aceita **texto livre** até 24h depois da última mensagem que o memb
 
 **Atenção:** a política de privacidade em `deploy/site/` ainda não menciona o armazenamento das mensagens recebidas. O app Meta precisa entregar webhooks de mensagens reais (verifique mandando um "oi" e conferindo `POST /api/webhooks/whatsapp` no log; se não chegar, o app talvez precise ser publicado).
 
+### 8.6 Pistas pelo site (não depende da Meta)
+
+Alternativa às pistas por chat, que só funcionam para quem a Meta deixa escrever ao número (permissões aprovadas em App Review). Usa o link que o membro **já recebe** na mensagem do sorteio, `/amigo/<token>`: depois de confirmar o amigo, a página mostra um formulário de pista e a lista de pistas recebidas.
+
+- `POST /api/clues/{token}` (corpo `{ "text": "…" }`, 1 a 500 caracteres) grava uma linha em `clue` com `provider_message_id = "web:<uuid>"`; até 20 por membro (`409 CLUE_LIMIT`) e 30 requisições por hora por token (`429`).
+- `GET /api/clues/{token}` devolve `{ written, received[], can_receive }`: só o que é do próprio membro. As pistas recebidas aparecem quando **passou o atraso** (`CLUE_DELAY_SECONDS`) **e** o membro já escreveu ao menos uma pista própria. O autor nunca é exposto. A página consulta a cada 30 s.
+- Pistas do site e do chat compartilham a tabela `clue` e as mesmas regras; se a janela de chat do destinatário estiver aberta, o worker também entrega por WhatsApp.
+- Limitação: o destinatário **não é avisado** de que chegou pista nova (não há template para isso); ele precisa abrir a página de novo.
+
 ## 9. Frontend
 
 ### Rotas
@@ -342,7 +351,7 @@ A Meta só aceita **texto livre** até 24h depois da última mensagem que o memb
 | `/` | Formulário de cadastro (+ popup de lista congelada) |
 | `/cadastro-enviado` | "Você receberá uma mensagem no WhatsApp..." |
 | `/confirmar/:token` | Confirmação do cadastro (chama `POST /confirmations/join/{token}`) |
-| `/amigo/:token` | Confirmação do amigo secreto (chama `POST /confirmations/draw/{token}`) |
+| `/amigo/:token` | Confirmação do amigo secreto (chama `POST /confirmations/draw/{token}`) e pistas (seção 8.6) |
 | `/a/:segredo` | Painel do admin |
 | `*` | Página 404 |
 
