@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CluesSection } from './CluesSection'
 
-type Mine = { written: number; received: string[]; can_receive: boolean }
+type Mine = { sent: string[]; received: string[]; can_receive: boolean }
 
 function mockApi(initial: Mine, afterPost?: Mine) {
   let current = initial
@@ -19,15 +19,15 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('CluesSection', () => {
   it('explica que as pistas recebidas dependem de mandar a própria', async () => {
-    mockApi({ written: 0, received: [], can_receive: false })
+    mockApi({ sent: [], received: [], can_receive: false })
     render(<CluesSection token="abc" />)
     expect(await screen.findByText(/assim que mandar a sua primeira pista/)).toBeInTheDocument()
   })
 
   it('envia a pista sem espaços nas pontas e mostra o aviso', async () => {
     const fetchMock = mockApi(
-      { written: 0, received: [], can_receive: false },
-      { written: 1, received: [], can_receive: true },
+      { sent: [], received: [], can_receive: false },
+      { sent: ['gosto de café'], received: [], can_receive: true },
     )
     const user = userEvent.setup()
     render(<CluesSection token="abc" />)
@@ -41,7 +41,7 @@ describe('CluesSection', () => {
   })
 
   it('não envia pista vazia', async () => {
-    const fetchMock = mockApi({ written: 0, received: [], can_receive: false })
+    const fetchMock = mockApi({ sent: [], received: [], can_receive: false })
     const user = userEvent.setup()
     render(<CluesSection token="abc" />)
     await user.click(screen.getByRole('button', { name: 'Enviar pista' }))
@@ -50,10 +50,33 @@ describe('CluesSection', () => {
   })
 
   it('lista as pistas recebidas sem identificar o autor', async () => {
-    mockApi({ written: 1, received: ['gosto de azul', 'sou do time A'], can_receive: true })
+    mockApi({ sent: ['minha dica'], received: ['gosto de azul', 'sou do time A'], can_receive: true })
     render(<CluesSection token="abc" />)
     expect(await screen.findByText('gosto de azul')).toBeInTheDocument()
     expect(screen.getByText('sou do time A')).toBeInTheDocument()
     expect(screen.getAllByText('Seu amigo secreto escreveu isso:')).toHaveLength(2)
+  })
+
+  it('lista as pistas que eu enviei, separadas das recebidas', async () => {
+    mockApi({ sent: ['minha dica 1', 'minha dica 2'], received: ['dica dele'], can_receive: true })
+    render(<CluesSection token="abc" />)
+    expect(await screen.findByText('minha dica 1')).toBeInTheDocument()
+    expect(screen.getByText('minha dica 2')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pistas que você enviou' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pistas do seu amigo secreto' })).toBeInTheDocument()
+    expect(screen.getByText('dica dele')).toBeInTheDocument()
+  })
+
+  it('depois de enviar, a pista aparece na lista de enviadas e o campo permite outra', async () => {
+    mockApi(
+      { sent: [], received: [], can_receive: false },
+      { sent: ['primeira'], received: [], can_receive: true },
+    )
+    const user = userEvent.setup()
+    render(<CluesSection token="abc" />)
+    await user.type(await screen.findByLabelText(/Mande uma pista/), 'primeira')
+    await user.click(screen.getByRole('button', { name: 'Enviar pista' }))
+    expect(await screen.findByText('primeira')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enviar pista' })).toBeEnabled()
   })
 })

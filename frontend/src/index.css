@@ -436,3 +436,7 @@ dd {
   padding: 0.6rem 0.8rem;
   margin-bottom: 0.5rem;
 }
+
+.clue-list.sent li {
+  background: #eef1f4;
+}

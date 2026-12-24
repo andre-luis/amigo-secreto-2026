@@ -38,7 +38,7 @@ def test_clue_written_on_the_site_is_stored_for_the_drawn_friend(
     t = tokens(api, sender)
     response = write(api, t[PHONES[0]], "  gosto de café  ")
     assert response.status_code == 201
-    assert response.json() == {"written": 1, "received": [], "can_receive": True}
+    assert response.json() == {"sent": ["gosto de café"], "received": [], "can_receive": True}
 
     clue = db.scalars(select(Clue)).one()
     assert clue.text == "gosto de café" and clue.provider_message_id.startswith("web:")
@@ -55,11 +55,11 @@ def test_received_clues_need_the_delay_and_the_receivers_own_clue(
 
     release(db)
     mine = api.get(f"/api/clues/{t[friend]}").json()
-    assert mine == {"written": 0, "received": [], "can_receive": False}  # ele ainda não escreveu
+    assert mine == {"sent": [], "received": [], "can_receive": False}  # ele ainda não escreveu
 
     write(api, t[friend], "dica do amigo")  # a do autor já passou dos 10 minutos
     friend_view = api.get(f"/api/clues/{t[friend]}").json()
-    assert friend_view["received"] == ["dica do autor"] and friend_view["written"] == 1
+    assert friend_view["received"] == ["dica do autor"] and friend_view["sent"] == ["dica do amigo"]
 
 
 def test_clue_is_hidden_during_the_ten_minutes(
@@ -94,10 +94,30 @@ def test_invalid_token_validation_and_limits(api: TestClient, sender: FakeSender
     # prefixo literal dos templates também é aceito
     assert write(api, "%7B%7B1%7D%7D" + t[PHONES[0]]).status_code == 201
 
-    for _ in range(19):
-        assert write(api, t[PHONES[0]]).status_code == 201
-    blocked = write(api, t[PHONES[0]])
-    assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "CLUE_LIMIT"
+
+def test_member_can_send_as_many_clues_as_wanted_and_sees_them_all(
+    api: TestClient, sender: FakeSender
+) -> None:
+    t = tokens(api, sender)
+    for i in range(30):
+        assert write(api, t[PHONES[0]], f"pista {i}").status_code == 201
+    mine = api.get(f"/api/clues/{t[PHONES[0]]}").json()
+    assert mine["sent"] == [f"pista {i}" for i in range(30)]
+
+
+def test_sent_clues_are_private_to_the_author(
+    api: TestClient, sender: FakeSender, db: Session
+) -> None:
+    t = tokens(api, sender)
+    giver = PHONES[0]
+    friend = receiver_phone(db, giver)
+    write(api, t[giver], "segredo-do-autor")
+    write(api, t[friend], "dica do amigo")
+    release(db)
+    assert "segredo-do-autor" in api.get(f"/api/clues/{t[giver]}").json()["sent"]
+    # o destinatário só a vê como pista recebida, nunca na lista de enviadas dele
+    view = api.get(f"/api/clues/{t[friend]}").json()
+    assert view["sent"] == ["dica do amigo"] and view["received"] == ["segredo-do-autor"]
 
 
 def test_site_clues_also_count_for_the_chat_delivery(

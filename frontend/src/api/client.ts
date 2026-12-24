@@ -54,7 +54,7 @@ export interface SendResult {
 }
 
 export interface MyClues {
-  written: number
+  sent: string[]
   received: string[]
   can_receive: boolean
 }

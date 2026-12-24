@@ -102,8 +102,8 @@ class ClueIn(BaseModel):
 
 
 class MyCluesOut(BaseModel):
-    """Só o que o próprio membro pode ver: quantas escreveu e as pistas que recebeu."""
+    """Só o que o próprio membro pode ver: as pistas que escreveu e as que recebeu."""
 
-    written: int
+    sent: list[str]
     received: list[str]
     can_receive: bool

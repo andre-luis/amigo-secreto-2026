@@ -14,8 +14,8 @@ router = APIRouter(prefix="/clues", tags=["clues"])
 
 
 def _out(db: Session, token: str) -> MyCluesOut:
-    written, received, can_receive = web_clues.my_clues(db, token)
-    return MyCluesOut(written=written, received=received, can_receive=can_receive)
+    sent, received, can_receive = web_clues.my_clues(db, token)
+    return MyCluesOut(sent=sent, received=received, can_receive=can_receive)
 
 
 @router.get("/{token}")
@@ -30,6 +30,6 @@ def post_clue(
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> MyCluesOut:
-    clue_limiter.check(token, 30)
+    clue_limiter.check(token, 120)  # só contra abuso: 2 pistas por minuto, em média
     web_clues.write_clue(db, token, body.text, timedelta(seconds=settings.clue_delay_seconds))
     return _out(db, token)

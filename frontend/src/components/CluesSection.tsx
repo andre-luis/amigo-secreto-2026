@@ -72,7 +72,7 @@ export function CluesSection({ token }: { token: string }) {
         {justSent && (
           <p className="notice ok" role="status">
             Pista enviada! Ela chegará ao seu amigo em alguns minutos, sem o seu nome. Você pode
-            mandar outras.
+            mandar quantas quiser.
           </p>
         )}
         <button type="submit" className="btn primary" disabled={sending}>
@@ -80,8 +80,22 @@ export function CluesSection({ token }: { token: string }) {
         </button>
       </form>
 
-      <h3>Pistas que você recebeu</h3>
+      <h3>Pistas que você enviou</h3>
       {clues === null && <p className="muted">Carregando…</p>}
+      {clues !== null && clues.sent.length === 0 && (
+        <p className="muted">Você ainda não enviou nenhuma pista. Pode mandar quantas quiser.</p>
+      )}
+      {clues !== null && clues.sent.length > 0 && (
+        <ul className="clue-list sent">
+          {clues.sent.map((clue, index) => (
+            <li key={index} className="pre">
+              {clue}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3>Pistas do seu amigo secreto</h3>
       {clues !== null && !clues.can_receive && (
         <p className="muted">
           Você receberá as pistas de quem tirou você assim que mandar a sua primeira pista.

@@ -337,8 +337,8 @@ A Meta só aceita **texto livre** até 24h depois da última mensagem que o memb
 
 Alternativa às pistas por chat, que só funcionam para quem a Meta deixa escrever ao número (permissões aprovadas em App Review). Usa o link que o membro **já recebe** na mensagem do sorteio, `/amigo/<token>`: depois de confirmar o amigo, a página mostra um formulário de pista e a lista de pistas recebidas.
 
-- `POST /api/clues/{token}` (corpo `{ "text": "…" }`, 1 a 500 caracteres) grava uma linha em `clue` com `provider_message_id = "web:<uuid>"`; até 20 por membro (`409 CLUE_LIMIT`) e 30 requisições por hora por token (`429`).
-- `GET /api/clues/{token}` devolve `{ written, received[], can_receive }`: só o que é do próprio membro. As pistas recebidas aparecem quando **passou o atraso** (`CLUE_DELAY_SECONDS`) **e** o membro já escreveu ao menos uma pista própria. O autor nunca é exposto. A página consulta a cada 30 s.
+- `POST /api/clues/{token}` (corpo `{ "text": "…" }`, 1 a 500 caracteres) grava uma linha em `clue` com `provider_message_id = "web:<uuid>"`. **Não há limite de pistas por membro**; só um freio contra abuso de 120 envios por hora por token (`429`).
+- `GET /api/clues/{token}` devolve `{ sent[], received[], can_receive }`: as pistas que o membro escreveu e as que recebeu, só o que é dele. As pistas recebidas aparecem quando **passou o atraso** (`CLUE_DELAY_SECONDS`) **e** o membro já escreveu ao menos uma pista própria. O autor nunca é exposto. A página consulta a cada 30 s.
 - Pistas do site e do chat compartilham a tabela `clue` e as mesmas regras; se a janela de chat do destinatário estiver aberta, o worker também entrega por WhatsApp.
 - Limitação: o destinatário **não é avisado** de que chegou pista nova (não há template para isso); ele precisa abrir a página de novo.
 
