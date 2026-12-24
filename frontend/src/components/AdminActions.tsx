@@ -21,7 +21,7 @@ export function AdminActions({
   onSendDrawMessages,
   onSendFinal,
 }: AdminActionsProps) {
-  const { counts } = settings
+  const { counts, clues } = settings
   const notSent = counts.drawed
   const anySent = counts.msg_sent + counts.msg_accepted > 0
 
@@ -50,29 +50,35 @@ export function AdminActions({
     )
   }
 
-  if (settings.final_message_sent_at) {
-    return (
-      <p className="notice ok" role="status">
-        Confirmação final enviada em {formatDateTime(settings.final_message_sent_at)}.
-      </p>
-    )
-  }
+  const finalSent = settings.final_message_sent_at !== null
+  const waiting = notSent === 0 && !settings.can_send_final && !finalSent
 
   return (
-    <div className="actions">
-      {notSent > 0 && (
-        <button type="button" className="btn primary" onClick={onSendDrawMessages} disabled={busy}>
-          {anySent ? 'Reenviar falhas' : 'Enviar mensagens'}
-        </button>
+    <>
+      {finalSent && (
+        <p className="notice ok" role="status">
+          Confirmação final enviada em {formatDateTime(settings.final_message_sent_at!)}.
+        </p>
       )}
-      {settings.can_send_final && (
-        <button type="button" className="btn primary" onClick={onSendFinal} disabled={busy}>
-          Enviar confirmação final
-        </button>
+      <div className="actions">
+        {notSent > 0 && (
+          <button type="button" className="btn primary" onClick={onSendDrawMessages} disabled={busy}>
+            {anySent ? 'Reenviar falhas' : 'Enviar mensagens'}
+          </button>
+        )}
+        {settings.can_send_final && (
+          <button type="button" className="btn primary" onClick={onSendFinal} disabled={busy}>
+            Enviar confirmação final
+          </button>
+        )}
+        {waiting && <p className="muted">Aguardando os membros confirmarem o amigo secreto.</p>}
+      </div>
+      {clues.asked > 0 && (
+        <p className="muted">
+          Pistas: {clues.asked} pessoa(s) já receberam o pedido, {clues.writers} escreveram,{' '}
+          {clues.received} recebida(s), {clues.delivered} entregue(s), {clues.pending} na fila.
+        </p>
       )}
-      {notSent === 0 && !settings.can_send_final && (
-        <p className="muted">Aguardando os membros confirmarem o amigo secreto.</p>
-      )}
-    </div>
+    </>
   )
 }

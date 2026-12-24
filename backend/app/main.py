@@ -1,4 +1,5 @@
 import logging
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -10,10 +11,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.database import get_db
+from app.database import SessionLocal, get_db
 from app.errors import register_error_handlers
 from app.routers import admin, confirmations, public, webhooks
 from app.senders.factory import get_message_sender
+from app.services.messaging import process_clues
 
 settings = get_settings()
 logging.basicConfig(
@@ -23,11 +25,30 @@ logging.basicConfig(
 logger = logging.getLogger("amigo")
 
 
+def _clue_worker(stop: threading.Event) -> None:
+    """Entrega as pistas vencidas. O atraso fica no banco, então um reinício não perde nada."""
+    sender = get_message_sender()
+    while not stop.wait(settings.clue_worker_interval_seconds):
+        try:
+            with SessionLocal() as db:
+                process_clues(db, sender)
+        except Exception as exc:  # o worker nunca pode morrer por uma falha pontual
+            logger.error("worker de pistas: %s", exc.__class__.__name__)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     get_message_sender()  # falha na subida, e não no primeiro envio, se a config estiver incompleta
     logger.info("MESSAGE_SENDER=%s", settings.message_sender)
+    stop = threading.Event()
+    worker = None
+    if settings.clue_worker_enabled:
+        worker = threading.Thread(target=_clue_worker, args=(stop,), daemon=True)
+        worker.start()
     yield
+    stop.set()
+    if worker:
+        worker.join(timeout=5)
 
 
 app = FastAPI(

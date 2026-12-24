@@ -145,7 +145,7 @@ erDiagram
 **`app_settings`** — linha única (`id = 1`, criada na migração): `list_frozen`, `draw_done_at`, `final_message_sent_at`.
 
 **`message_log`** — histórico dos envios.
-- `kind`: `join_confirmation`, `draw_result`, `final`.
+- `kind`: `join_confirmation`, `draw_result`, `final`, `clue_request`, `clue_ack`, `clue_delivery`.
 - `status`: `queued`, `sent`, `delivered`, `read`, `failed`.
 - `provider_message_id` (id devolvido pela Meta; usado para casar o webhook), `error` (texto curto, sem dados sensíveis).
 
@@ -319,6 +319,20 @@ Parâmetros de template não aceitam quebras de linha, tabulações nem mais de 
 
 Custo estimado: com 30 pessoas, ~3 mensagens por pessoa, algo em torno de R$ 3 (valores de out/2026: utility R$ 0,035; marketing R$ 0,32 se reclassificado).
 
+### 8.5 Chat e pistas (texto livre)
+
+A Meta só aceita **texto livre** até 24h depois da última mensagem que o membro enviou ao número do app (a "janela"). Mensagens do app, mesmo templates, não abrem nem renovam a janela.
+
+**Fluxo (automático, sem ação do admin)**
+1. O membro manda qualquer mensagem ao número. O webhook (`messages`) grava `member.last_inbound_at`; o painel mostra **Aberto até …** ou **Fechado** (janela de 24h, com 2 min de margem). Reações não contam; números sem o 9º dígito (alguns DDDs) são casados pelo DDD + 8 dígitos.
+2. Se o membro já foi sorteado e escreveu **depois do sorteio**, o worker responde na hora (ciclo de `CLUE_WORKER_INTERVAL_SECONDS`, padrão 5 s): "Mande uma pista para o seu amigo secreto…". Cada membro é acionado sozinho, sem esperar os outros. O envio grava `member.clue_request_sent_at`; falhas são tentadas de novo após 60 s, até 5 vezes.
+3. Depois do pedido, **cada mensagem de texto** do membro vira uma linha em `clue` (`giver_id`, `receiver_id` tirado de `assignment`, `text`, `send_after = agora + CLUE_DELAY_SECONDS`). O "oi" e mensagens anteriores ao pedido, não-texto e reenvios do webhook (`provider_message_id` único) não viram pista.
+4. O worker confirma ao autor ("Recebi sua pista!…", uma tentativa) e entrega ao destinatário "Seu amigo secreto escreveu isso: …" **quando as duas condições forem verdadeiras: passou o atraso (10 min) e o destinatário já enviou ao menos uma pista própria**, o que ocorrer depois. Se a janela dele estiver fechada, a pista espera até ele escrever de novo. Falha de envio: nova tentativa após 60 s, até 10 vezes. O estado fica no banco, então reiniciar o app não perde pistas.
+
+**Privacidade:** o painel mostra só contadores (já acionados, escreveram, recebidas, entregues, na fila), nunca o texto nem quem escreveu para quem; logs registram só "pista registrada" e o tamanho dos textos. O autor não aparece na mensagem entregue.
+
+**Atenção:** a política de privacidade em `deploy/site/` ainda não menciona o armazenamento das mensagens recebidas. O app Meta precisa entregar webhooks de mensagens reais (verifique mandando um "oi" e conferindo `POST /api/webhooks/whatsapp` no log; se não chegar, o app talvez precise ser publicado).
+
 ## 9. Frontend
 
 ### Rotas
@@ -360,6 +374,9 @@ Custo estimado: com 30 pessoas, ~3 mensagens por pessoa, algo em torno de R$ 3 (
 | `WHATSAPP_VERIFY_TOKEN` | Token de verificação do webhook | — |
 | `WHATSAPP_APP_SECRET` | Para validar a assinatura do webhook | — |
 | `DRAW_MAX_ATTEMPTS` | Limite de tentativas do sorteio | `10000` |
+| `CLUE_DELAY_SECONDS` | Atraso entre receber e entregar uma pista | `600` |
+| `CLUE_WORKER_INTERVAL_SECONDS` | Intervalo do worker (pedido e entrega de pistas) | `5` |
+| `CLUE_WORKER_ENABLED` | Liga o worker de entrega de pistas | `true` |
 | `SIGNUP_RATE_LIMIT_PER_HOUR` | Cadastros por hora por IP | `10` |
 | `VITE_PRIVACY_URL` | (build do frontend) link da política de privacidade no rodapé; `make build-frontend` define a partir de `SITE_DOMAIN` | `https://andreiasi.com.br/privacidade/` |
 | `DEV_MESSAGE_SENDER` | (só `docker-compose.yml` de dev) sender do container local; padrão `console`, ignora o `MESSAGE_SENDER` do `.env` | `whatsapp_cloud` |

@@ -37,6 +37,35 @@ def test_cloud_sender_builds_template_payload() -> None:
     assert button["sub_type"] == "url" and button["parameters"][0]["text"] == "tok-abc"
 
 
+def test_cloud_sender_sends_free_text() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.read())
+        assert payload["type"] == "text" and payload["to"] == "5511912345678"
+        assert payload["text"] == {"body": "olá\nmundo", "preview_url": False}
+        return httpx.Response(200, json={"messages": [{"id": "wamid.T"}]})
+
+    result = make_sender(httpx.MockTransport(handler)).send_text("11912345678", "olá\nmundo")
+    assert result.ok and result.provider_message_id == "wamid.T"
+
+
+def test_console_sender_never_logs_free_text() -> None:
+    records: list[str] = []
+
+    class Capture(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record.getMessage())
+
+    logger = logging.getLogger("amigo.sender.console")
+    logger.setLevel(logging.INFO)
+    handler = Capture()
+    logger.addHandler(handler)
+    try:
+        ConsoleSender("http://x").send_text("11912345678", "PISTA-SECRETA")
+    finally:
+        logger.removeHandler(handler)
+    assert records and "PISTA-SECRETA" not in records[0]
+
+
 def test_cloud_sender_omits_button_when_no_token() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         components = json.loads(request.read())["template"]["components"]

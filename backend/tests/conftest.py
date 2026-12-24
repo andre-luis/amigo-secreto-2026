@@ -46,9 +46,25 @@ class SentMessage:
 
 
 @dataclass
+class SentText:
+    phone: str
+    body: str
+
+
+@dataclass
 class FakeSender:
     sent: list[SentMessage] = field(default_factory=list)
+    texts: list[SentText] = field(default_factory=list)
     fail_for: set[str] = field(default_factory=set)
+
+    def send_text(self, to_phone: str, body: str) -> SendResult:
+        if to_phone in self.fail_for:
+            return SendResult(ok=False, error="falha simulada")
+        self.texts.append(SentText(to_phone, body))
+        return SendResult(ok=True, provider_message_id=f"wamid.text{len(self.texts)}")
+
+    def texts_to(self, phone: str) -> list[str]:
+        return [t.body for t in self.texts if t.phone == phone]
 
     def send_template(
         self,

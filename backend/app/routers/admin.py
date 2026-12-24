@@ -6,12 +6,13 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.database import get_db
 from app.errors import AppError
-from app.models import AppSettings, utcnow
+from app.models import utcnow
 from app.phone import format_phone
 from app.schemas import (
     AdminListOut,
     AdminMemberOut,
     AdminSettingsOut,
+    ClueStatsOut,
     DrawOut,
     ExclusionsIn,
     ExclusionsOut,
@@ -22,20 +23,21 @@ from app.senders.base import MessageSender
 from app.senders.factory import get_message_sender
 from app.services import members as service
 from app.services import messaging
+from app.services.chat import chat_open_until
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 
-def _settings_out(
-    settings: AppSettings, counts: dict[str, int], can_final: bool
-) -> AdminSettingsOut:
+def _settings_out(view: service.AdminView) -> AdminSettingsOut:
+    settings, clues = view.settings, view.clues
     return AdminSettingsOut(
         list_frozen=settings.list_frozen,
         draw_done=settings.draw_done_at is not None,
         draw_done_at=settings.draw_done_at,
         final_message_sent_at=settings.final_message_sent_at,
-        can_send_final=can_final and settings.final_message_sent_at is None,
-        counts=counts,
+        can_send_final=view.can_send_final and settings.final_message_sent_at is None,
+        counts=view.counts,
+        clues=ClueStatsOut(**vars(clues)),
     )
 
 
@@ -43,7 +45,7 @@ def _list(db: Session) -> AdminListOut:
     view = service.admin_view(db)
     # Nunca expõe o resultado do sorteio: só status, exclusões e falhas de envio.
     return AdminListOut(
-        settings=_settings_out(view.settings, view.counts, view.can_send_final),
+        settings=_settings_out(view),
         members=[
             AdminMemberOut(
                 id=m.id,
@@ -54,6 +56,8 @@ def _list(db: Session) -> AdminListOut:
                 excluded_ids=view.excluded.get(m.id, []),
                 created_at=m.created_at,
                 failed_last_message=m.id in view.failed_last,
+                chat_open=view.chat_open[m.id],
+                chat_open_until=chat_open_until(m.last_inbound_at),
             )
             for m in view.members
         ],

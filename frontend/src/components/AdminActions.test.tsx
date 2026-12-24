@@ -10,10 +10,26 @@ const base: AdminSettings = {
   final_message_sent_at: null,
   can_send_final: false,
   counts: { presented: 0, confirmed: 3, drawed: 0, msg_sent: 0, msg_accepted: 0 },
+  clues: {
+    asked: 0,
+    writers: 0,
+    received: 0,
+    delivered: 0,
+    pending: 0,
+  },
 }
 
-function show(overrides: Partial<AdminSettings>, counts: Partial<AdminSettings['counts']> = {}) {
-  const settings = { ...base, ...overrides, counts: { ...base.counts, ...counts } }
+function show(
+  overrides: Partial<AdminSettings>,
+  counts: Partial<AdminSettings['counts']> = {},
+  clues: Partial<AdminSettings['clues']> = {},
+) {
+  const settings = {
+    ...base,
+    ...overrides,
+    counts: { ...base.counts, ...counts },
+    clues: { ...base.clues, ...clues },
+  }
   render(
     <AdminActions
       settings={settings}
@@ -64,5 +80,19 @@ describe('AdminActions', () => {
     show({ draw_done: true, final_message_sent_at: '2026-12-20T15:00:00Z' }, { confirmed: 0, msg_accepted: 3 })
     expect(names()).toEqual([])
     expect(screen.getByRole('status')).toHaveTextContent('Confirmação final enviada em')
+  })
+
+  it('mostra o andamento das pistas depois do primeiro pedido', () => {
+    show(
+      { draw_done: true },
+      { confirmed: 0, msg_sent: 3 },
+      { asked: 3, writers: 2, received: 3, delivered: 1, pending: 2 },
+    )
+    expect(screen.getByText(/3 pessoa\(s\) já receberam o pedido, 2 escreveram/)).toBeInTheDocument()
+  })
+
+  it('não mostra o resumo de pistas antes de qualquer pedido', () => {
+    show({ draw_done: true }, { confirmed: 0, msg_sent: 3 })
+    expect(screen.queryByText(/Pistas:/)).not.toBeInTheDocument()
   })
 })

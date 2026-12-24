@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    Text,
     false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -32,6 +33,9 @@ class MessageKind(StrEnum):
     JOIN_CONFIRMATION = "join_confirmation"
     DRAW_RESULT = "draw_result"
     FINAL = "final"
+    CLUE_REQUEST = "clue_request"
+    CLUE_ACK = "clue_ack"
+    CLUE_DELIVERY = "clue_delivery"
 
 
 class MessageStatus(StrEnum):
@@ -64,6 +68,10 @@ class Member(Base):
     drawn_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
     msg_sent_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
     msg_accepted_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    # Última mensagem recebida do membro no WhatsApp: abre a janela de 24h para texto livre.
+    last_inbound_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    # Quando o app pediu a pista a este membro; só as mensagens depois disso viram pistas.
+    clue_request_sent_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
 
 
 class Exclusion(Base):
@@ -120,3 +128,21 @@ class MessageLog(Base):
     error: Mapped[str | None] = mapped_column(String(255), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class Clue(Base):
+    """Pista escrita por `giver` para o amigo que ele tirou (`receiver`)."""
+
+    __tablename__ = "clue"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    giver_id: Mapped[int] = mapped_column(ForeignKey("member.id"))
+    receiver_id: Mapped[int] = mapped_column(ForeignKey("member.id"))
+    text: Mapped[str] = mapped_column(Text)
+    # Id da mensagem na Meta: o webhook pode ser reenviado e não deve duplicar a pista.
+    provider_message_id: Mapped[str] = mapped_column(String(128), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    send_after: Mapped[datetime] = mapped_column(DateTime)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    ack_sent_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)

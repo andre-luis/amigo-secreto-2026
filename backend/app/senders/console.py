@@ -35,3 +35,8 @@ class ConsoleSender:
             link,
         )
         return SendResult(ok=True, provider_message_id=f"console-{uuid.uuid4().hex}")
+
+    def send_text(self, to_phone: str, body: str) -> SendResult:
+        # O texto pode ser uma pista: só o tamanho vai para o log.
+        logger.info("texto livre para %s (%d caracteres)", format_phone(to_phone), len(body))
+        return SendResult(ok=True, provider_message_id=f"console-{uuid.uuid4().hex}")

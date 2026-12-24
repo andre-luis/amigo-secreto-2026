@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     draw_max_attempts: int = 10_000
     signup_rate_limit_per_hour: int = 10
+    clue_delay_seconds: int = 600
+    clue_worker_interval_seconds: int = 5
+    clue_worker_enabled: bool = True
 
     message_sender: Literal["console", "whatsapp_cloud"] = "console"
     whatsapp_token: str = ""

@@ -44,6 +44,14 @@ class DrawConfirmationOut(BaseModel):
     status: str
 
 
+class ClueStatsOut(BaseModel):
+    asked: int
+    writers: int
+    received: int
+    delivered: int
+    pending: int
+
+
 class AdminSettingsOut(BaseModel):
     list_frozen: bool
     draw_done: bool
@@ -51,6 +59,7 @@ class AdminSettingsOut(BaseModel):
     final_message_sent_at: UtcDatetime | None
     can_send_final: bool
     counts: dict[str, int]
+    clues: ClueStatsOut
 
 
 class AdminMemberOut(BaseModel):
@@ -62,6 +71,8 @@ class AdminMemberOut(BaseModel):
     excluded_ids: list[int]
     created_at: UtcDatetime
     failed_last_message: bool
+    chat_open: bool
+    chat_open_until: UtcDatetime | None
 
 
 class AdminListOut(BaseModel):

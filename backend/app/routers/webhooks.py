@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import logging
+from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.database import get_db
 from app.models import MessageLog, MessageStatus, utcnow
+from app.services.inbound import handle_inbound_message
 
 logger = logging.getLogger("amigo.webhook")
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
@@ -85,12 +87,13 @@ async def receive(
 
     try:
         payload = json.loads(body)
-        statuses = [
-            s
+        values = [
+            change.get("value", {})
             for entry in payload.get("entry", [])
             for change in entry.get("changes", [])
-            for s in change.get("value", {}).get("statuses", [])
         ]
+        statuses = [s for value in values for s in value.get("statuses", [])]
+        messages = [m for value in values for m in value.get("messages", [])]
     except (ValueError, AttributeError, TypeError):
         # Assinatura válida mas formato inesperado: responde 200 para a Meta não reenviar.
         logger.warning("webhook com payload inesperado ignorado")
@@ -99,5 +102,17 @@ async def receive(
     for status in statuses:
         if isinstance(status, dict):
             _apply_status(db, status)
+    db.commit()
+    delay = timedelta(seconds=settings.clue_delay_seconds)
+    for message in messages:
+        if not isinstance(message, dict):
+            continue
+        try:
+            handle_inbound_message(db, message, delay)
+            db.commit()
+        except Exception as exc:
+            # Uma mensagem problemática não pode fazer a Meta reenviar o lote inteiro.
+            db.rollback()
+            logger.error("falha ao registrar mensagem recebida: %s", exc.__class__.__name__)
     db.commit()
     return {"status": "ok"}

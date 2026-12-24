@@ -1,13 +1,14 @@
 from collections import Counter
 from dataclasses import dataclass
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
 from app.models import (
     AppSettings,
     Assignment,
+    Clue,
     Exclusion,
     Member,
     MemberStatus,
@@ -16,6 +17,7 @@ from app.models import (
     utcnow,
 )
 from app.security import new_token
+from app.services.chat import is_chat_open
 from app.services.draw import DrawNotFound, draw
 
 
@@ -175,6 +177,15 @@ def run_draw(db: Session, max_attempts: int) -> int:
 
 
 @dataclass
+class ClueStats:
+    asked: int
+    writers: int
+    received: int
+    delivered: int
+    pending: int
+
+
+@dataclass
 class AdminView:
     settings: AppSettings
     members: list[Member]
@@ -182,6 +193,8 @@ class AdminView:
     failed_last: set[int]
     counts: dict[str, int]
     can_send_final: bool
+    chat_open: dict[int, bool]
+    clues: ClueStats
 
 
 def admin_view(db: Session) -> AdminView:
@@ -206,6 +219,10 @@ def admin_view(db: Session) -> AdminView:
         and bool(drawn)
         and all(m.status == MemberStatus.MSG_ACCEPTED.value for m in drawn)
     )
+
+    now = utcnow()
+    chat_open = {m.id: is_chat_open(m.last_inbound_at, now) for m in members}
+    clues = _clue_stats(db, drawn)
     return AdminView(
         settings=settings,
         members=members,
@@ -213,4 +230,20 @@ def admin_view(db: Session) -> AdminView:
         failed_last=failed_last,
         counts={s.value: counts.get(s.value, 0) for s in MemberStatus},
         can_send_final=can_send_final,
+        chat_open=chat_open,
+        clues=clues,
+    )
+
+
+def _clue_stats(db: Session, drawn: list[Member]) -> ClueStats:
+    def count(*conditions: object) -> int:
+        statement = select(func.count(Clue.id)).where(*conditions)  # type: ignore[arg-type]
+        return db.scalar(statement) or 0
+
+    return ClueStats(
+        asked=len([m for m in drawn if m.clue_request_sent_at is not None]),
+        writers=db.scalar(select(func.count(func.distinct(Clue.giver_id)))) or 0,
+        received=count(),
+        delivered=count(Clue.sent_at.is_not(None)),
+        pending=count(Clue.sent_at.is_(None)),
     )

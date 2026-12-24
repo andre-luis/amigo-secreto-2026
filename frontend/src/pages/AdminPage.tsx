@@ -180,6 +180,7 @@ export function AdminPage() {
               <th>WhatsApp</th>
               <th>Ideias de presente</th>
               <th>Status</th>
+              <th>Chat</th>
               <th>Cadastro</th>
               <th>Não pode tirar</th>
               <th>
@@ -198,6 +199,15 @@ export function AdminPage() {
                 <td data-label="Status">
                   <StatusBadge status={member.status} />
                   {member.failed_last_message && <span className="badge fail">Falha no envio</span>}
+                </td>
+                <td data-label="Chat">
+                  {member.chat_open && member.chat_open_until ? (
+                    <span className="badge ok" title="Pode receber mensagens de texto livre">
+                      Aberto até {formatDateTime(member.chat_open_until)}
+                    </span>
+                  ) : (
+                    <span className="badge">Fechado</span>
+                  )}
                 </td>
                 <td data-label="Cadastro">{formatDateTime(member.created_at)}</td>
                 <td data-label="Não pode tirar">

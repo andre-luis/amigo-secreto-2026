@@ -29,3 +29,7 @@ class MessageSender(Protocol):
     ) -> SendResult:
         """`to_phone` são os 11 dígitos nacionais; o +55 é responsabilidade do sender."""
         ...
+
+    def send_text(self, to_phone: str, body: str) -> SendResult:
+        """Texto livre: a Meta só aceita até 24h depois da última mensagem do membro."""
+        ...

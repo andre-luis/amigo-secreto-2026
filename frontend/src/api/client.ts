@@ -12,6 +12,14 @@ export interface JoinConfirmation {
   status: MemberStatus
 }
 
+export interface ClueStats {
+  asked: number
+  writers: number
+  received: number
+  delivered: number
+  pending: number
+}
+
 export interface AdminSettings {
   list_frozen: boolean
   draw_done: boolean
@@ -19,6 +27,7 @@ export interface AdminSettings {
   final_message_sent_at: string | null
   can_send_final: boolean
   counts: Record<MemberStatus, number>
+  clues: ClueStats
 }
 
 export interface AdminMember {
@@ -30,6 +39,8 @@ export interface AdminMember {
   excluded_ids: number[]
   created_at: string
   failed_last_message: boolean
+  chat_open: boolean
+  chat_open_until: string | null
 }
 
 export interface AdminList {
